@@ -1,0 +1,26 @@
+registry: registry.example.invalid/nova
+tag: "0.1.0"
+pullSecret: ""
+existingSecret: nova-runtime
+host: nova.example.invalid
+ingressClass: nginx
+ingressNamespace: ingress-nginx
+monitoringNamespace: monitoring
+tlsSecret: nova-tls
+replicas: 2
+maxReplicas: 6
+config:
+  COOKIE_SECURE: "true"
+  FORWARDED_HEADERS: native
+  REQUIRE_VERIFICATION: "true"
+  REDIS_TLS: "true"
+  AI_ENABLED: "false"
+  TRACING_ENABLED: "false"
+  DB_POOL: "10"
+resources:
+  backend:
+    requests: {cpu: 300m, memory: 512Mi}
+    limits: {cpu: "2", memory: 1536Mi}
+  frontend:
+    requests: {cpu: 50m, memory: 48Mi}
+    limits: {cpu: 500m, memory: 192Mi}

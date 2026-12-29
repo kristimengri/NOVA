@@ -1,0 +1,3 @@
+host: nova.staging.example.invalid
+replicas: 2
+maxReplicas: 3

@@ -1,0 +1,258 @@
+<n-modal [title]="(item ? 'Edit ' : 'New ') + names[key]" (dismiss)="!busy() && editor.close()">
+  <form class="stack roomy" [formGroup]="form" (ngSubmit)="submit()">
+    <label
+      >Title<input
+        formControlName="title"
+        maxlength="160"
+        autofocus
+        required
+        [placeholder]="'Name this ' + names[key]"
+    /></label>
+    @if (key === 'projects' || key === 'tasks' || key === 'events' || key === 'goals') {
+      <label
+        >Description<textarea formControlName="description" placeholder="Add context…"></textarea>
+      </label>
+    }
+    @if (key === 'tasks' || key === 'projects') {
+      <div class="pair">
+        @if (key === 'tasks') {
+          <label
+            >Status<select formControlName="status">
+              <option value="todo">To do</option>
+              <option value="doing">In progress</option>
+              <option value="done">Done</option>
+            </select></label
+          >
+        } @else {
+          <label
+            >Status<select formControlName="projectStatus">
+              <option value="planned">Planned</option>
+              <option value="active">Active</option>
+              <option value="completed">Completed</option>
+              <option value="archived">Archived</option>
+            </select></label
+          >
+        }
+        <label
+          >Priority<select formControlName="priority">
+            <option value="low">Low</option>
+            <option value="medium">Medium</option>
+            <option value="high">High</option>
+          </select></label
+        >
+      </div>
+    }
+    @if (key === 'events') {
+      <div class="pair">
+        <label>Starts<input type="datetime-local" formControlName="startAt" required /></label>
+        <label>Ends<input type="datetime-local" formControlName="endAt" required /></label>
+      </div>
+    }
+    @if (key === 'tasks' || key === 'projects' || key === 'goals' || key === 'milestones') {
+      <div class="pair">
+        @if (key === 'tasks' || key === 'projects') {
+          <label>Start date<input type="date" formControlName="startDate" /></label>
+        }
+        <label>Due date<input type="date" formControlName="dueDate" /></label>
+        @if (key === 'milestones') {
+          <label class="row"><input type="checkbox" formControlName="done" />Completed</label>
+        }
+        @if (key === 'goals') {
+          <label
+            >Period<select formControlName="period">
+              <option value="daily">Daily</option>
+              <option value="weekly">Weekly</option>
+              <option value="monthly">Monthly</option>
+              <option value="long">Long term</option>
+            </select></label
+          >
+          <label
+            >Current progress<input type="number" min="0" required formControlName="progress"
+          /></label>
+          <label>Target<input type="number" min="1" required formControlName="target" /></label>
+        }
+      </div>
+    }
+    @if (key === 'notes') {
+      <div class="pair">
+        <label
+          >Type<select formControlName="kind">
+            @for (type of ['note', 'document', 'idea', 'research', 'link', 'meeting']; track type) {
+              <option [value]="type">{{ type }}</option>
+            }
+          </select></label
+        >
+        <label
+          >Folder<select formControlName="folderId">
+            <option value="">No folder</option>
+            @for (folder of w.list('folders'); track folder.id) {
+              <option [value]="folder.id">{{ folder.title }}</option>
+            }
+          </select></label
+        >
+      </div>
+      <div class="stack">
+        <div class="row wrap" role="toolbar" aria-label="Text formatting">
+          <button
+            class="tiny"
+            type="button"
+            (mousedown)="$event.preventDefault()"
+            (click)="format('bold')"
+          >
+            <b>Bold</b>
+          </button>
+          <button
+            class="tiny"
+            type="button"
+            (mousedown)="$event.preventDefault()"
+            (click)="format('italic')"
+          >
+            <i>Italic</i>
+          </button>
+          <button
+            class="tiny"
+            type="button"
+            (mousedown)="$event.preventDefault()"
+            (click)="format('insertUnorderedList')"
+          >
+            • List
+          </button>
+          <button
+            class="tiny"
+            type="button"
+            (mousedown)="$event.preventDefault()"
+            (click)="format('removeFormat')"
+          >
+            Plain
+          </button>
+        </div>
+        <div
+          #body
+          role="textbox"
+          class="rich"
+          contenteditable="true"
+          aria-label="Note content"
+          aria-multiline="true"
+          [innerHTML]="initialBody"
+          (paste)="paste($event)"
+          (drop)="$event.preventDefault()"
+        ></div>
+      </div>
+      <div class="row wrap roomy">
+        <label class="row"><input type="checkbox" formControlName="favorite" />Favorite</label>
+        <label class="row"><input type="checkbox" formControlName="archived" />Archived</label>
+      </div>
+    }
+    @if (key === 'tasks' || key === 'goals' || key === 'events' || key === 'notes') {
+      <label
+        >Project<select formControlName="projectId">
+          <option value="">No project</option>
+          @for (p of w.projects(); track p.id) {
+            <option [value]="p.id">{{ p.title }}</option>
+          }
+        </select></label
+      >
+    }
+    @if (key === 'tasks' || key === 'goals') {
+      <label
+        >{{ key === 'tasks' ? 'Parent task' : 'Linked task'
+        }}<select [formControlName]="key === 'tasks' ? 'parentId' : 'taskId'">
+          <option value="">None</option>
+          @for (t of w.tasks(); track t.id) {
+            @if (t.id !== item?.id) {
+              <option [value]="t.id">{{ t.title }}</option>
+            }
+          }
+        </select></label
+      >
+    }
+    @if (key === 'tasks') {
+      <div class="pair">
+        <label
+          >Estimate (min)<input type="number" min="0" formControlName="estimateMinutes" required
+        /></label>
+        <label
+          >Actual (min)<input type="number" min="0" formControlName="actualMinutes" required
+        /></label>
+      </div>
+      @if (w.tasks().length > (item ? 1 : 0)) {
+        <label
+          >Depends on · select one or more<select multiple size="3" formControlName="dependencyIds">
+            @for (t of w.tasks(); track t.id) {
+              @if (t.id !== item?.id) {
+                <option [value]="t.id">{{ t.title }}</option>
+              }
+            }
+          </select></label
+        >
+      }
+    }
+    @if (key === 'tasks' || key === 'events') {
+      <div class="pair">
+        @if (key === 'tasks') {
+          <label
+            >Repeat<select formControlName="recurrence">
+              @for (r of ['none', 'daily', 'weekly', 'monthly']; track r) {
+                <option [value]="r">{{ r }}</option>
+              }
+            </select></label
+          >
+        }
+        <label>Reminder<input type="datetime-local" formControlName="reminderAt" /></label>
+        <small class="full">Times in {{ date.zone() }}</small>
+      </div>
+    }
+    @if (key === 'tasks' || key === 'projects' || key === 'notes') {
+      <label>Tags<input formControlName="tags" placeholder="Separate tags with commas" /></label>
+    }
+    @if (key === 'automations') {
+      <label
+        >When<select formControlName="trigger">
+          @for (o of triggers; track o[0]) {
+            <option [value]="o[0]">{{ o[1] }}</option>
+          }
+        </select></label
+      >
+      <label
+        >If<select formControlName="condition">
+          <option value="always">Always</option>
+          <option value="high">High priority</option>
+        </select></label
+      >
+      <label
+        >Then<select formControlName="action">
+          @for (o of actions; track o[0]) {
+            <option [value]="o[0]">{{ o[1] }}</option>
+          }
+        </select></label
+      >
+      <label class="row"><input type="checkbox" formControlName="enabled" />Enable rule</label>
+    }
+    @if (error()) {
+      <div class="error" role="alert">{{ error() }}</div>
+    }
+    <div class="row wrap">
+      @if (item) {
+        <button
+          class="icon danger"
+          type="button"
+          [attr.aria-label]="'Delete ' + names[key]"
+          [disabled]="busy()"
+          (click)="submit(true)"
+        >
+          <n-icon name="delete" />
+        </button>
+      }
+      <div class="grow"></div>
+      <button class="ghost" type="button" [disabled]="busy()" (click)="editor.close()">
+        Cancel
+      </button>
+      <button class="primary" [disabled]="form.invalid || busy()">
+        {{ busy() ? 'Saving…' : item ? 'Save changes' : 'Create ' + names[key] }}
+      </button>
+    </div>
+  </form>
+  @if (item && (key === 'projects' || key === 'tasks' || key === 'goals')) {
+    <n-relations [kind]="key" [id]="item.id" />
+  }
+</n-modal>

@@ -1,0 +1,47 @@
+name: Roll out NOVA
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Target environment
+        type: choice
+        options: [development, staging, production]
+        required: true
+      revision:
+        description: Published full commit SHA
+        type: string
+        required: true
+permissions:
+  contents: read
+concurrency:
+  group: deploy-${{ inputs.environment }}
+  cancel-in-progress: false
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: azure/setup-helm@v4
+        with:
+          version: v3.19.0
+      - name: Deploy to a pre-provisioned namespace
+        env:
+          CONFIG: ${{ secrets.KUBE_CONFIG_BASE64 }}
+          HOST: ${{ vars.NOVA_HOST }}
+          NS: ${{ vars.NOVA_NAMESPACE }}
+          PROFILE: ${{ inputs.environment }}
+          TAG: ${{ inputs.revision }}
+          PULL_SECRET: ${{ vars.NOVA_PULL_SECRET }}
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^[a-f0-9]{40}$ && "$HOST" =~ ^[a-z0-9.-]+$ && "$NS" =~ ^[a-z0-9-]+$ ]]
+          export KUBECONFIG="$RUNNER_TEMP/nova-kubeconfig"
+          umask 077
+          trap 'rm -f "$KUBECONFIG"' EXIT
+          printf %s "$CONFIG" | base64 -d > "$KUBECONFIG"
+          helm upgrade --install nova infrastructure/helm/nova --namespace "$NS" \
+            -f "infrastructure/helm/nova/values-$PROFILE.yaml" \
+            --set-string registry="ghcr.io/${GITHUB_REPOSITORY,,}",tag="$TAG",host="$HOST",pullSecret="$PULL_SECRET" \
+            --atomic --wait --timeout 8m

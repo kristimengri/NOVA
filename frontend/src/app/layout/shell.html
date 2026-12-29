@@ -1,0 +1,141 @@
+@if (w.user(); as user) {
+  <div class="shell" [class.compact]="compact()" [class.open]="mobile()">
+    <a class="skip" href="#main" (click)="$event.preventDefault(); content.focus()"
+      >Skip to content</a
+    >
+    @if (mobile()) {
+      <button class="scrim" aria-label="Dismiss navigation" (click)="mobile.set(false)"></button>
+    }
+    <aside [cdkTrapFocus]="mobile()">
+      <div class="row between">
+        <a
+          routerLink="/dashboard"
+          class="brand"
+          aria-label="NOVA dashboard"
+          (click)="mobile.set(false)"
+        >
+          <img src="nova.svg" width="30" alt="" /><span>NOVA</span>
+        </a>
+        <button class="icon mobile" aria-label="Close navigation" (click)="mobile.set(false)">
+          <n-icon name="x" />
+        </button>
+      </div>
+      <nav aria-label="Main navigation">
+        @for (section of sections; track section.name) {
+          <div class="eyebrow">{{ section.name }}</div>
+          @for (item of section.items; track item[0]) {
+            <a
+              [routerLink]="'/' + item[0]"
+              routerLinkActive="active"
+              ariaCurrentWhenActive="page"
+              [title]="item[1]"
+              [attr.aria-label]="item[1]"
+              (click)="mobile.set(false)"
+            >
+              <n-icon [name]="item[0]" /><span>{{ item[1] }}</span>
+              @if (item[0] === 'notifications' && w.unread()) {
+                <b class="count">{{ w.unread() }}</b>
+              }
+            </a>
+          }
+        }
+      </nav>
+      <footer class="row">
+        <a
+          class="grow row"
+          routerLink="/settings"
+          title="Settings"
+          aria-label="Settings"
+          (click)="mobile.set(false)"
+        >
+          <b class="avatar">{{ user.name.slice(0, 1).toUpperCase() }}</b><span
+            class="truncate grow"
+            >{{ user.name }}</span
+          ><n-icon name="settings" />
+        </a>
+      </footer>
+    </aside>
+    <div class="canvas">
+      @if (w.loading()) {
+        <mat-progress-bar mode="indeterminate" aria-label="Loading workspace" />
+      }
+      <header class="topbar row">
+        <button class="icon desktop" aria-label="Toggle sidebar" (click)="compact.set(!compact())">
+          <n-icon name="panel" />
+        </button>
+        <button class="icon mobile" aria-label="Open navigation" (click)="mobile.set(true)">
+          <n-icon name="menu" />
+        </button>
+        <button
+          type="button"
+          class="ghost row search"
+          (click)="openSearch()"
+          aria-label="Search workspace"
+        >
+          <n-icon name="search" /><span>Search workspace</span><kbd>Ctrl K</kbd>
+        </button>
+        <div class="grow"></div>
+        @if (timer.running() || timer.paused()) {
+          <a routerLink="/focus" class="accent row"><n-icon name="focus" />{{ timer.display() }}</a>
+        }
+        <a class="icon" aria-label="Notifications" routerLink="/notifications"
+          ><n-icon name="notifications" />
+          @if (w.unread()) {
+            <i class="dot"></i>
+          }
+        </a>
+        <button
+          class="primary"
+          (click)="editor.open('tasks')"
+          title="New task (N)"
+          aria-label="New task"
+        >
+          <n-icon name="plus" /> <span class="desktop">New task</span>
+        </button>
+      </header>
+      <main #content id="main" tabindex="-1">
+        @for (e of w.errors(); track e.key) {
+          <div class="error row between wrap" role="alert">
+            <span>Could not load {{ e.key }}. {{ e.error }}</span
+            ><button (click)="w.refresh(e.key)">Retry</button>
+          </div>
+        }
+        <router-outlet />
+      </main>
+    </div>
+  </div>
+  @if (palette()) {
+    <n-modal title="Search & commands" (dismiss)="palette.set(false)">
+      <input
+        autofocus
+        type="search"
+        placeholder="Find tasks, notes, pages and actions"
+        aria-label="Command"
+        [formControl]="search"
+        (input)="current.set(0)"
+        (keydown.arrowdown)="move($event, 1)"
+        (keydown.arrowup)="move($event, -1)"
+        (keydown.enter)="choose(commands()[current()])"
+      />
+      <div class="options stack">
+        @for (command of commands(); track $index) {
+          <button
+            class="ghost"
+            [id]="'option-' + $index"
+            [class.selected]="current() === $index"
+            (click)="choose(command)"
+          >
+            <n-icon [name]="command.icon" /><span class="truncate">{{ command.label }}</span>
+          </button>
+        } @empty {
+          <p>No matching pages or items.</p>
+        }
+      </div>
+    </n-modal>
+  }
+  @defer (when editor.draft()) {
+    @for (draft of editor.stack(); track draft) {
+      <n-editor [draft]="draft" />
+    }
+  }
+}

@@ -1,0 +1,6 @@
+host: nova.example.invalid
+replicas: 3
+maxReplicas: 10
+config:
+  REQUIRE_VERIFICATION: "true"
+  REDIS_TLS: "true"

@@ -1,0 +1,6 @@
+host: nova.dev.example.invalid
+replicas: 1
+maxReplicas: 2
+config:
+  REQUIRE_VERIFICATION: "false"
+  DB_POOL: "4"

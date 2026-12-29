@@ -1,0 +1,133 @@
+<div class="page-head">
+  <div>
+    <h1>Assistant</h1>
+    <p>Explore your workspace, plan and prioritize.</p>
+  </div>
+  <button
+    class="primary"
+    [disabled]="sending() || loading() || !!confirming()"
+    (click)="open(null)"
+  >
+    <n-icon name="plus" />New chat
+  </button>
+</div>
+<div class="chat">
+  <section class="card threads stack">
+    <div class="row between">
+      <h3>History</h3>
+      <button class="icon" aria-label="Refresh conversations" (click)="history()">
+        <n-icon name="reset" />
+      </button>
+    </div>
+    @for (thread of threads(); track thread.id) {
+      <button
+        class="ghost"
+        [class.selected]="thread.id === id()"
+        [disabled]="sending() || loading() || !!confirming()"
+        (click)="open(thread.id)"
+      >
+        <n-icon name="chat" [size]="16" /><span class="truncate">{{ thread.title }}</span>
+      </button>
+    } @empty {
+      <small>No conversations yet</small>
+    }
+  </section>
+  <section class="card stack conversation">
+    <div id="thread" class="messages">
+      @if (loading()) {
+        <p role="status">Loading conversation…</p>
+      }
+      @for (m of messages(); track m.id) {
+        <article class="stack">
+          <small class="row"
+            ><strong>{{ m.role === 'user' ? 'You' : 'NOVA' }}</strong
+            >{{ w.date.stamp(m.createdAt) }}</small
+          >
+          <p class="pre">{{ m.content }}</p>
+          @if (m.proposal; as proposal) {
+            <div class="card stack proposal">
+              <div class="eyebrow">Task proposal</div>
+              <h3>{{ proposal.title }}</h3>
+              <p>{{ proposal.description }}</p>
+              <div class="row wrap">
+                <span class="tag">{{ proposal.priority }}</span>
+                <small>{{ proposal.dueDate || 'No deadline' }}</small><small>{{
+                  w.project(proposal.projectId)?.title
+                }}</small>
+              </div>
+              @if (m.confirmed) {
+                <strong class="positive">Task created</strong>
+              } @else {
+                <button
+                  class="primary"
+                  [disabled]="!!confirming() || sending()"
+                  (click)="confirm(m)"
+                >
+                  {{ confirming() === m.id ? 'Confirming…' : 'Confirm & create task' }}
+                </button>
+              }
+            </div>
+          }
+        </article>
+      } @empty {
+        @if (!loading() && !sending() && w.user()?.aiEnabled) {
+          <n-empty
+            icon="assistant"
+            title="What would you like to work on?"
+            hint="Review suggestions before confirming. Nothing is created when you send a message."
+          />
+          <div class="pair">
+            @for (s of suggestions; track s) {
+              <button (click)="input.setValue(s)">{{ s }}</button>
+            }
+          </div>
+        }
+      }
+      @if (sending()) {
+        <article>
+          <small>You</small>
+          <p class="pre">{{ draft() }}</p>
+        </article>
+        <article>
+          <small>NOVA</small>
+          <p class="pre">{{ response() || 'Waiting for response…' }}</p>
+        </article>
+      }
+    </div>
+    @if (error()) {
+      <div role="alert" class="error">{{ error() }}</div>
+    }
+    @if (w.user()?.aiEnabled) {
+      <form class="composer stack" (submit)="$event.preventDefault(); send()">
+        <textarea
+          [formControl]="input"
+          [readOnly]="sending() || notePending()"
+          rows="2"
+          maxlength="4000"
+          aria-label="Message NOVA"
+          (keydown.control.enter)="send()"
+          placeholder="Ask NOVA…"
+        ></textarea>
+        <div class="row between wrap">
+          <small class="grow">Ctrl + Enter to send. Verify AI suggestions.</small>
+          @if (sending()) {
+            <button type="button" (click)="stop()"><n-icon name="stop" />Stop</button>
+          } @else {
+            <button
+              class="primary"
+              [disabled]="loading() || !!confirming() || !input.value.trim() || notePending()"
+            >
+              Send<n-icon name="send" />
+            </button>
+          }
+        </div>
+      </form>
+    } @else {
+      <n-empty
+        icon="assistant"
+        title="AI provider not configured"
+        hint="Messaging is unavailable until an administrator configures a provider."
+      />
+    }
+  </section>
+</div>

@@ -1,0 +1,252 @@
+<section class="welcome">
+  <svg viewBox="0 0 480 200" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
+    <defs>
+      <linearGradient id="sunrise" x1="0" y1="0" x2="0" y2="1">
+        <stop stop-color="#ffcf96" />
+        <stop offset="1" stop-color="#f27157" />
+      </linearGradient>
+      <linearGradient id="ridge">
+        <stop stop-color="#59405f" stop-opacity="0" />
+        <stop offset="1" stop-color="#bd736d" />
+      </linearGradient>
+    </defs>
+    <circle cx="330" cy="112" r="67" fill="url(#sunrise)" />
+    <g stroke="#ffe3cb" stroke-opacity=".24" fill="none">
+      <circle cx="330" cy="112" r="82" />
+      <circle cx="330" cy="112" r="98" />
+      <circle cx="330" cy="112" r="117" />
+      <ellipse cx="328" cy="114" rx="175" ry="37" transform="rotate(-15 328 114)" />
+    </g>
+    <path d="M0 195Q143 177 221 108T378 122L480 154V200H0" fill="url(#ridge)" />
+    <path d="M0 200Q114 176 206 151T379 108T480 83V200Z" fill="#684457" />
+    <path d="M0 200Q103 137 213 154T423 138L480 114V200Z" fill="#432f43" />
+    <path d="M0 200Q154 142 306 173T480 145V200Z" fill="#2d2635" />
+    <path d="M151 76h15m-7.5-7.5v15M430 47h10m-5-5v10" stroke="#ffebdd" />
+  </svg>
+  <div class="eyebrow">
+    {{ date.label(date.today(), { weekday: 'long', month: 'long', day: 'numeric' }) }}
+  </div>
+  <h1>{{ greeting() }}, {{ name() }}.</h1>
+  @if (w.ready('tasks')) {
+    <p>{{ headline() }}</p>
+  }
+</section>
+<div class="tools shortcuts">
+  <button (click)="editor.open('projects')"><n-icon name="projects" />New project</button>
+  <button (click)="editor.open('notes')"><n-icon name="knowledge" />New note</button>
+  <button (click)="editor.open('events')"><n-icon name="calendar" />Add event</button>
+  <div class="grow"></div>
+  <button class="ghost" (click)="customize()"><n-icon name="customize" />Customize</button>
+</div>
+@if (show('stats') && w.ready('tasks', 'completions')) {
+  <div class="summary card">
+    <div>
+      <small>Open tasks</small><strong>{{ w.open().length }}</strong>
+    </div>
+    <div>
+      <small>Overdue</small
+      ><strong [class.danger]="w.overdue().length">{{ w.overdue().length }}</strong>
+    </div>
+    <div>
+      <small>Done this week</small><strong class="positive">{{ r.total('tasks') }}</strong>
+    </div>
+    <div>
+      <small>Completed</small
+      ><strong
+        >{{ w.completed(w.tasks()) }} <small>/ {{ w.tasks().length }}</small></strong
+      >
+    </div>
+  </div>
+}
+<div class="columns">
+  <div class="stack roomy">
+    @if (show('priorities') && w.ready('tasks')) {
+      <section class="card">
+        <div class="card-head">
+          <h2>Today’s priorities</h2>
+          <a routerLink="/tasks" class="small row">All tasks<n-icon name="arrow" [size]="15" /></a>
+        </div>
+        @for (t of r.priorities().slice(0, 5); track t.id) {
+          <n-task [task]="t" />
+        } @empty {
+          <n-empty
+            icon="done"
+            title="Nothing pressing"
+            hint="Tasks due today, overdue or in progress will appear here."
+          >
+            <button
+              class="tiny"
+              (click)="editor.open('tasks', undefined, { dueDate: date.today() })"
+            >
+              Plan a task for today
+            </button>
+          </n-empty>
+        }
+      </section>
+    }
+    @if (show('week') && w.ready('completions')) {
+      <section class="card">
+        <div class="card-head">
+          <h2>Weekly progress</h2>
+          <a routerLink="/analytics" class="small row"
+            >Analytics<n-icon name="arrow" [size]="15"
+          /></a>
+        </div>
+        <small
+          >Tasks completed · {{ date.label(r.week()[0]) }} – {{ date.label(r.week()[6]) }}</small
+        >
+        <n-trend />
+      </section>
+    }
+    @if (show('projects') && w.ready('projects', 'tasks')) {
+      <section class="card">
+        <div class="card-head">
+          <h2>Active projects</h2>
+          <a routerLink="/projects" class="small">All projects</a>
+        </div>
+        @for (p of r.active().slice(0, 4); track p.id) {
+          <div class="list-item stack">
+            <div class="row between">
+              <button class="link grow" (click)="editor.open('projects', p)">{{ p.title }}</button
+              ><small>{{ w.progress(p.id) }}%</small>
+            </div>
+            <progress max="100" [value]="w.progress(p.id)" [attr.aria-label]="p.title"></progress>
+          </div>
+        } @empty {
+          <n-empty
+            icon="projects"
+            title="No active projects"
+            hint="Create a project to bring related tasks together."
+          />
+        }
+      </section>
+    }
+    @if (show('deadlines') && w.ready('tasks')) {
+      <section class="card">
+        <h2>Upcoming deadlines</h2>
+        @for (t of r.upcoming().slice(0, 4); track t.id) {
+          <n-task [task]="t" />
+        } @empty {
+          <n-empty icon="clock" title="No future tasks due" />
+        }
+      </section>
+    }
+    @if (show('activity') && w.ready('activity')) {
+      <section class="card">
+        <h2>Recent activity</h2>
+        @for (a of w.list('activity').slice(0, 5); track a.id) {
+          <div class="row list-item">
+            <n-icon name="activity" /><span class="grow">{{ a.title }}</span
+            ><small>{{ date.stamp(a.createdAt) }}</small>
+          </div>
+        } @empty {
+          <n-empty icon="activity" title="Your activity starts here" />
+        }
+      </section>
+    }
+  </div>
+  <div class="stack roomy">
+    @if (show('assistant')) {
+      <section class="card insight stack">
+        @if (w.user()?.aiEnabled) {
+          <h2 class="row"><n-icon name="assistant" />NOVA insights</h2>
+          @if (insight()) {
+            <p class="pre">{{ insight() }}</p>
+          } @else {
+            <p class="muted">Send relevant tasks and today's schedule to your AI provider for a short plan.</p>
+          }
+          @if (insightError()) {
+            <div role="alert" class="error">{{ insightError() }}</div>
+          }
+          @if (conversation() && !insightBusy() && !insightError()) {
+            <a class="btn" routerLink="/assistant" [queryParams]="{ thread: conversation() }">
+              Continue in Assistant<n-icon name="arrow" />
+            </a>
+          } @else {
+            <button [disabled]="insightBusy()" (click)="planDay()">
+              {{ insightBusy() ? 'Planning…' : 'Plan my day' }}
+            </button>
+          }
+        } @else if (w.ready('tasks')) {
+          <h2 class="row"><n-icon name="focus" />Next up</h2>
+          @if (r.priorities()[0]; as next) {
+            <button class="link" (click)="editor.open('tasks', next)">{{ next.title }}</button>
+            <div class="row between">
+              <small>{{ next.priority }} priority</small>
+              <a class="small row" routerLink="/focus">Set up focus<n-icon name="arrow" [size]="15" /></a>
+            </div>
+          } @else {
+            <p class="muted">Nothing urgent on your list. Choose a task or schedule time for an idea.</p>
+            <a class="small row" routerLink="/tasks">Review tasks<n-icon name="arrow" [size]="15" /></a>
+          }
+        } @else {
+          <p role="status" class="muted">Waiting for your task list.</p>
+        }
+      </section>
+    }
+    @if (show('calendar') && w.ready('events')) {
+      <section class="card">
+        <div class="card-head">
+          <h2>Schedule</h2>
+          <a routerLink="/calendar" aria-label="Open calendar"><n-icon name="calendar" /></a>
+        </div>
+        @for (e of r.agenda().slice(0, 4); track e.id) {
+          <div class="stack tight list-item">
+            <small class="accent">{{ date.stamp(e.startAt) }}</small
+            ><button class="link" (click)="editor.open('events', e)">{{ e.title }}</button>
+          </div>
+        } @empty {
+          <n-empty icon="calendar" title="No upcoming events"
+            ><button class="tiny" (click)="editor.open('events')">Schedule time</button></n-empty
+          >
+        }
+      </section>
+    }
+    @if (show('focus')) {
+      <n-timer [mini]="true" />
+    }
+    @if (show('goals') && w.ready('goals')) {
+      <section class="card">
+        <div class="card-head">
+          <h2>Goals in progress</h2>
+          <a class="small" routerLink="/goals">All goals</a>
+        </div>
+        @for (g of r.goals().slice(0, 4); track g.id) {
+          <div class="stack list-item">
+            <button class="link" (click)="editor.open('goals', g)">
+              {{ g.title }} · {{ g.progress }} / {{ g.target }}
+            </button>
+            <progress [max]="g.target" [value]="g.progress" [attr.aria-label]="g.title"></progress>
+          </div>
+        } @empty {
+          <n-empty icon="goals" title="No open goals" />
+        }
+      </section>
+    }
+  </div>
+</div>
+@if (hidden(); as excluded) {
+  <n-modal title="Customize today" (dismiss)="hidden.set(null)">
+    <div class="stack roomy">
+      <p class="muted">Choose the widgets to show on your dashboard.</p>
+      <div class="pair">
+        @for (widget of widgets; track widget[0]) {
+          <label class="row"
+            ><input
+              type="checkbox"
+              [checked]="!excluded.includes(widget[0])"
+              (change)="toggle(widget[0])"
+            />{{ widget[1] }}</label
+          >
+        }
+      </div>
+      @if (error()) {
+        <div role="alert" class="error">{{ error() }}</div>
+      }
+      <div class="row end">
+        <button (click)="hidden.set([])">Show all</button
+        ><button class="primary" [disabled]="busy()" (click)="save()">Save layout</button>
+      </div>
+    </div>
+  </n-modal>
+}

@@ -1,0 +1,105 @@
+name: nova
+services:
+  postgres:
+    image: postgres:17-alpine
+    user: postgres
+    environment:
+      POSTGRES_DB: nova
+      POSTGRES_USER: nova
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Generate DB_PASSWORD in .env}
+    volumes: [pg-data:/var/lib/postgresql/data]
+    networks: [storage]
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -U nova -d nova"]
+      interval: 5s
+      timeout: 4s
+      retries: 20
+    stop_grace_period: 30s
+  redis:
+    image: redis:8-alpine
+    user: redis
+    environment:
+      REDISCLI_AUTH: ${REDIS_PASSWORD:?Generate REDIS_PASSWORD in .env}
+    command: [sh, -ec, 'printf "requirepass %s\n" "$$REDISCLI_AUTH" | redis-server - --appendonly yes']
+    volumes: [redis-data:/data]
+    networks: [storage]
+    healthcheck:
+      test: [CMD-SHELL, "redis-cli ping | grep -q PONG"]
+      interval: 5s
+      timeout: 4s
+      retries: 20
+  backend:
+    build: ./backend
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    depends_on:
+      postgres: {condition: service_healthy}
+      redis: {condition: service_healthy}
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/nova
+      DB_USER: nova
+      DB_PASSWORD: ${DB_PASSWORD}
+      REDIS_HOST: redis
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+      PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:-http://localhost:4200}
+      FORWARDED_HEADERS: native
+      COOKIE_SECURE: "false"
+      REQUIRE_VERIFICATION: ${REQUIRE_VERIFICATION:-false}
+      SPRING_MAIL_HOST: ${SPRING_MAIL_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      MAIL_FROM: ${MAIL_FROM:-}
+      AI_ENABLED: ${AI_ENABLED:-false}
+      AI_MODEL: ${AI_MODEL:-}
+      AI_BASE_URL: ${AI_BASE_URL:-https://api.openai.com/v1}
+      AI_API_KEY: ${AI_API_KEY:-}
+      TRACING_ENABLED: ${TRACING_ENABLED:-false}
+      OTLP_ENDPOINT: http://collector:4318/v1/traces
+    networks: [storage, app]
+    stop_grace_period: 45s
+  frontend:
+    build: ./frontend
+    depends_on:
+      backend: {condition: service_healthy}
+    ports: ["127.0.0.1:4200:8080"]
+    networks: [app]
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    profiles: [monitoring]
+    networks: [app]
+    volumes:
+      - ./infrastructure/monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - metrics:/prometheus
+  grafana:
+    image: grafana/grafana:12.2.0
+    profiles: [monitoring]
+    networks: [app]
+    ports: ["127.0.0.1:3000:3000"]
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:?Generate GRAFANA_PASSWORD in .env}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - grafana:/var/lib/grafana
+      - ./infrastructure/monitoring/provisioning:/etc/grafana/provisioning:ro
+      - ./infrastructure/monitoring/dashboards:/var/lib/nova-dashboards:ro
+  collector:
+    image: otel/opentelemetry-collector:0.140.0
+    profiles: [monitoring]
+    networks: [app]
+    volumes:
+      - ./infrastructure/monitoring/otel.yml:/etc/otelcol/config.yaml:ro
+networks:
+  storage: {internal: true}
+  app: {}
+volumes:
+  pg-data: {}
+  redis-data: {}
+  metrics: {}
+  grafana: {}
